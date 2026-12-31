@@ -6,10 +6,10 @@ const server=http.createServer((req,res)=>{res.writeHead(200,{'Content-Type':'te
 const hub=new WebSocketServer({server,maxPayload:1024,verifyClient:i=>{try{return new URL(i.origin).host===i.req.headers.host}catch{return false}}});
 const users=new Map();
 function send(message){for(const socket of users.keys())if(socket.readyState===1)socket.send(JSON.stringify(message))}
-function snapshot(){return [...users.values()].map(({id,name,x,z})=>({id,name,x,z}))}
+function snapshot(){return [...users.values()].map(({id,name,x,z,voice})=>({id,name,x,z,voice}))}
 function cleanName(value){if(typeof value!=='string')return '';return value.normalize('NFC').trim().replace(/\s+/g,' ')}
 hub.on('connection',socket=>{
- let user=null,lastChat=0,lastMove=0,joined=false;socket.ok=true;
+ let user=null,lastChat=0,lastMove=0,lastEmote=0,joined=false;socket.ok=true;
  const joinTimer=setTimeout(()=>{if(!joined)socket.close(4003,'Nickname required')},10000);
  socket.on('error',()=>socket.terminate());socket.on('pong',()=>socket.ok=true);
  socket.on('message',(data,binary)=>{
@@ -23,13 +23,17 @@ hub.on('connection',socket=>{
    if([...users.values()].some(u=>u.name.toLocaleLowerCase('en-US')===key)){socket.send(JSON.stringify({error:'이미 사용 중인 닉네임이에요. 다른 이름을 입력해 주세요.'}));return socket.close(4002,'Nickname already in use')}
    if(users.size>=12)return socket.close(4001,'Full');
    const id=Array.from({length:12},(_,i)=>i).find(i=>![...users.values()].some(u=>u.id===i));
-   user={id,name,x:0,z:-3};users.set(socket,user);joined=true;clearTimeout(joinTimer);socket.send(JSON.stringify({me:id,name,x:user.x,z:user.z}));send({users:snapshot()});return
+   user={id,name,x:0,z:-3,voice:incoming.voice==='male'?'male':'female'};users.set(socket,user);joined=true;clearTimeout(joinTimer);socket.send(JSON.stringify({me:id,name,x:user.x,z:user.z,voice:user.voice}));send({users:snapshot()});return
   }
   let incoming;try{incoming=JSON.parse(data.toString())}catch{return}
   if(incoming?.type==='move'){
    if(Date.now()-lastMove<65)return;
    let x=Number(incoming.x),z=Number(incoming.z);if(!Number.isFinite(x)||!Number.isFinite(z))return;
    user.x=Math.max(-9,Math.min(9,x));user.z=Math.max(-10,Math.min(4,z));lastMove=Date.now();send({move:{id:user.id,x:user.x,z:user.z}});return
+  }
+  if(incoming?.type==='emote'&&Date.now()-lastEmote>=700){
+   const allowed=['wave','heart','laugh','party','shy'];if(!allowed.includes(incoming.emote))return;
+   lastEmote=Date.now();send({id:user.id,emote:incoming.emote,voice:user.voice});return
   }
   if(incoming?.type==='chat'&&Date.now()-lastChat>=900){
    let text=Array.from(String(incoming.text||'').replace(/[\x00-\x1f\u202a-\u202e]/g,' ').trim()).slice(0,80).join('');
