@@ -2,7 +2,7 @@
 const ytLive=document.getElementById('ytLive'),ytFrame=document.getElementById('ytFrame'),ytFirstClick=document.getElementById('ytFirstClick'),ytLiveTitle=document.getElementById('ytLiveTitle');let ytFirstClickUsed=false;
 const introVideo='https://www.youtube.com/embed/q-ZFpbrokMg?autoplay=1&mute=0&controls=0&disablekb=1&fs=0&playsinline=1&rel=0&enablejsapi=1';
 const bellVideo='https://www.youtube.com/embed/tiu0cqRKvV0?autoplay=1&mute=0&controls=0&disablekb=1&fs=0&playsinline=1&rel=0&enablejsapi=1';
-const bellSwitchAt=Date.UTC(2027,0,1,0,0,0)-30*60*1000; // 2027-01-01 00:00 UTC 기준 30분 전 = 2026-12-31 23:30 KST
+const bellSwitchAt=Date.UTC(2027,0,1,0,0,0)-9*60*60*1000-30*60*1000; // 2026-12-31 23:30 KST (새해 30분 전)
 let bellMode=false;
 function updateYoutubeSchedule(){
  const shouldShowBell=Date.now()>=bellSwitchAt;
