@@ -21,8 +21,8 @@ hub.on('connection',socket=>{
    if(!/^[\p{L}\p{N}_ -]{2,16}$/u.test(name)){socket.send(JSON.stringify({error:'닉네임은 2~16자, 한글·영문·숫자만 가능합니다.'}));return socket.close(4002,'Invalid nickname')}
    let key=name.toLocaleLowerCase('en-US');
    if([...users.values()].some(u=>u.name.toLocaleLowerCase('en-US')===key)){socket.send(JSON.stringify({error:'이미 사용 중인 닉네임이에요. 다른 이름을 입력해 주세요.'}));return socket.close(4002,'Nickname already in use')}
-   if(users.size>=12)return socket.close(4001,'Full');
-   const id=Array.from({length:12},(_,i)=>i).find(i=>![...users.values()].some(u=>u.id===i));
+   if(users.size>=50)return socket.close(4001,'Full');
+   const id=Array.from({length:50},(_,i)=>i).find(i=>![...users.values()].some(u=>u.id===i));
    user={id,name,x:0,z:-3,gender:incoming.gender==='male'?'male':'female'};users.set(socket,user);joined=true;clearTimeout(joinTimer);socket.send(JSON.stringify({me:id,name,x:user.x,z:user.z,gender:user.gender}));send({users:snapshot()});return
   }
   let incoming;try{incoming=JSON.parse(data.toString())}catch{return}
