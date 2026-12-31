@@ -5,6 +5,11 @@ const html=fs.readFileSync(__dirname+'/index.html');
 const server=http.createServer((req,res)=>{const pathname=new URL(req.url,'http://localhost').pathname;if(pathname.startsWith('/audio/')){const name=pathname.slice(7);if(!/^(male|female)-(wave|heart|laugh|party|shy)\.mp3$/.test(name)){res.writeHead(404);return res.end()}res.writeHead(200,{'Content-Type':'audio/mpeg','Cache-Control':'public, max-age=31536000, immutable'});return fs.createReadStream(__dirname+'/audio/'+name).pipe(res)}res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(html)});
 const hub=new WebSocketServer({server,maxPayload:1024,verifyClient:i=>{try{return new URL(i.origin).host===i.req.headers.host}catch{return false}}});
 const users=new Map();
+const VIDEO_SWITCH_AT=Date.UTC(2026,11,31,14,30,0);
+let videoState={video:Date.now()>=VIDEO_SWITCH_AT?'bell':'intro',playing:true,position:0,updatedAt:Date.now()};
+function currentVideoState(){return {...videoState,position:videoState.playing?videoState.position+(Date.now()-videoState.updatedAt)/1000:videoState.position,updatedAt:Date.now()}}
+function broadcastVideoState(){send({videoState:currentVideoState()})}
+setInterval(()=>{const next=Date.now()>=VIDEO_SWITCH_AT?'bell':'intro';if(next!==videoState.video){videoState={video:next,playing:true,position:0,updatedAt:Date.now()};broadcastVideoState()}},1000);
 function send(message){for(const socket of users.keys())if(socket.readyState===1)socket.send(JSON.stringify(message))}
 function snapshot(){return [...users.values()].map(({id,name,x,z,gender})=>({id,name,x,z,gender}))}
 function cleanName(value){if(typeof value!=='string')return '';return value.normalize('NFC').trim().replace(/\s+/g,' ')}
@@ -23,7 +28,7 @@ hub.on('connection',socket=>{
    if([...users.values()].some(u=>u.name.toLocaleLowerCase('en-US')===key)){socket.send(JSON.stringify({error:'이미 사용 중인 닉네임이에요. 다른 이름을 입력해 주세요.'}));return}
    if(users.size>=50)return socket.close(4001,'Full');
    const id=Array.from({length:50},(_,i)=>i).find(i=>![...users.values()].some(u=>u.id===i));
-   user={id,name,x:0,z:-3,gender:incoming.gender==='male'?'male':'female'};users.set(socket,user);joined=true;clearTimeout(joinTimer);socket.send(JSON.stringify({me:id,name,x:user.x,z:user.z,gender:user.gender}));send({users:snapshot()});return
+   user={id,name,x:0,z:-3,gender:incoming.gender==='male'?'male':'female'};users.set(socket,user);joined=true;clearTimeout(joinTimer);socket.send(JSON.stringify({me:id,name,x:user.x,z:user.z,gender:user.gender,videoState:currentVideoState()}));send({users:snapshot()});return
   }
   let incoming;try{incoming=JSON.parse(data.toString())}catch{return}
   if(incoming?.type==='move'){
